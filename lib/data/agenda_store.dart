@@ -176,8 +176,7 @@ class AgendaStore extends ChangeNotifier {
     final calPerm = await _calendarBridge.hasPermission();
     final notifPerm = await _reminderBridge.hasPermission();
     final syncStatus = await _calendarBridge.getSyncStatus();
-    final autoSync =
-        syncStatus.masterAutoSync && syncStatus.calendarAutoSync;
+    final autoSync = syncStatus.masterAutoSync;
     if (calPerm != _calendarPermissionGranted ||
         notifPerm != _notificationPermissionGranted ||
         autoSync != _deviceAutoSyncEnabled) {
@@ -284,8 +283,7 @@ class AgendaStore extends ChangeNotifier {
 
       // 1b. Read Android Auto-Sync status so the UI can surface clear guidance.
       final syncStatus = await _calendarBridge.getSyncStatus();
-      _deviceAutoSyncEnabled =
-          syncStatus.masterAutoSync && syncStatus.calendarAutoSync;
+      _deviceAutoSyncEnabled = syncStatus.masterAutoSync;
 
       // 2. Refresh calendar list restricted strictly to the target Google account.
       final rawCalendars = await _calendarBridge.getCalendars();
