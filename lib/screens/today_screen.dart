@@ -125,7 +125,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       ),
                     ),
                     if (!isViewingToday)
-                      OutlinedButton(
+                      OutlinedButton.icon(
                         onPressed: () {
                           HapticFeedback.selectionClick();
                           widget.onSelectDate(today);
@@ -138,7 +138,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             width: 1.2,
                           ),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
+                            horizontal: 10,
                             vertical: 4,
                           ),
                           minimumSize: const Size(0, 32),
@@ -147,8 +147,13 @@ class _TodayScreenState extends State<TodayScreen> {
                           ),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        child: Text(
-                          'Hari Ini',
+                        icon: Icon(
+                          Icons.today_rounded,
+                          size: 14,
+                          color: tokens.accent,
+                        ),
+                        label: Text(
+                          'Kembali',
                           style: textTheme.labelSmall?.copyWith(
                             color: tokens.accent,
                             fontWeight: FontWeight.w800,
