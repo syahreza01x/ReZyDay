@@ -10,6 +10,7 @@ enum PersonaThemePreset {
 
 enum EventSyncStatus {
   synced,
+  pendingUpload,
   pendingCreate,
   pendingUpdate,
   pendingDelete,
@@ -22,15 +23,22 @@ enum EventSyncStatus {
     return EventSyncStatus.localOnly;
   }
 
-  bool get needsSync =>
+  /// True when ReZyDay still has an unpushed write against Android CalendarProvider.
+  bool get needsPushToDevice =>
       this == EventSyncStatus.pendingCreate ||
       this == EventSyncStatus.pendingUpdate ||
       this == EventSyncStatus.pendingDelete;
+
+  /// True when the event is waiting to finish syncing to Google Calendar cloud.
+  bool get needsSync =>
+      this == EventSyncStatus.pendingUpload || needsPushToDevice;
 
   String get label {
     switch (this) {
       case EventSyncStatus.synced:
         return 'Tersinkron';
+      case EventSyncStatus.pendingUpload:
+        return 'Menunggu upload';
       case EventSyncStatus.pendingCreate:
       case EventSyncStatus.pendingUpdate:
       case EventSyncStatus.pendingDelete:
@@ -450,6 +458,8 @@ class AgendaEvent {
         ? 'gcal_${deviceEventId}_${startAt.millisecondsSinceEpoch}'
         : 'gcal_$deviceEventId';
 
+    final isDirty = (map['isDirty'] as bool?) ?? false;
+
     return AgendaEvent(
       id: id,
       deviceEventId: deviceEventId,
@@ -465,7 +475,9 @@ class AgendaEvent {
       rrule: rrule,
       colorValue: (map['colorValue'] as num?)?.toInt() ?? 0xFF1565F0,
       reminderMinutes: (map['reminderMinutes'] as num?)?.toInt(),
-      syncStatus: EventSyncStatus.synced,
+      syncStatus: isDirty
+          ? EventSyncStatus.pendingUpload
+          : EventSyncStatus.synced,
       updatedAt: DateTime.now(),
     );
   }

@@ -315,6 +315,33 @@ void main() {
     expect(bridge.deviceEvents.any((e) => e.title == 'Presentasi Skripsi'), isTrue);
     expect(store.events.first.syncStatus, EventSyncStatus.synced);
     expect(store.eventCalendarBadge(store.events.first), isNull);
+
+    // Dirty event from Android provider (eventStatus=NULL, dirty=1) is kept & marked pendingUpload.
+    final dirtyEvent = AgendaEvent.fromDeviceMap({
+      'eventId': '777',
+      'calendarId': '1',
+      'title': 'tes',
+      'startAtMs': today.add(const Duration(hours: 12)).millisecondsSinceEpoch,
+      'endAtMs': today.add(const Duration(hours: 13)).millisecondsSinceEpoch,
+      'isAllDay': false,
+      'colorValue': 0xFF1565F0,
+      'isDirty': true,
+    });
+    expect(dirtyEvent.syncStatus, EventSyncStatus.pendingUpload);
+    bridge.deviceEvents.add(dirtyEvent);
+    await store.syncCalendarsAndEvents();
+    expect(store.events.any((e) => e.title == 'tes'), isTrue);
+    expect(
+      store.events.firstWhere((e) => e.title == 'tes').syncStatus,
+      EventSyncStatus.pendingUpload,
+    );
+
+    // Anti-wipe safeguard: empty calendar list must NOT erase existing cached events.
+    final countBefore = store.events.length;
+    bridge.deviceCalendars = [];
+    await store.syncCalendarsAndEvents();
+    expect(store.events.length, countBefore);
+    expect(store.lastSyncError, isNotNull);
   });
 
   test('tasks and daily notes CRUD & filtering work end to end', () async {

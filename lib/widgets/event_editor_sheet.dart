@@ -216,6 +216,8 @@ class _EventEditorSheetState extends State<EventEditorSheet> {
       Navigator.of(context).pop();
       final msg = switch (saved.syncStatus) {
         EventSyncStatus.synced => 'Jadwal tersimpan & sinkron ke Google Calendar.',
+        EventSyncStatus.pendingUpload =>
+          'Jadwal tersimpan di HP & sedang di-upload ke Google Calendar.',
         EventSyncStatus.pendingCreate ||
         EventSyncStatus.pendingUpdate =>
           'Jadwal tersimpan lokal (menunggu sync ke Google Calendar).',

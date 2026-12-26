@@ -105,6 +105,38 @@ class CalendarSyncSheet extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (isSupported &&
+                            hasCalPerm &&
+                            !store.deviceAutoSyncEnabled) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: tokens.warningSoft,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.sync_disabled_rounded,
+                                  size: 16,
+                                  color: tokens.warning,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Auto-Sync Android sedang mati. Aktifkan di Pengaturan HP > Akun > Google agar upload berjalan otomatis — tombol di bawah tetap memaksa sync manual.',
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: tokens.warning,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         if (store.lastSyncError != null) ...[
                           const SizedBox(height: 8),
                           Text(

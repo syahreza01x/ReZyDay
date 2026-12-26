@@ -171,11 +171,14 @@ class StationeryEmptyState extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final isP5 = tokens.preset == PersonaThemePreset.shibuya;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
           ExcludeSemantics(
             child: Stack(
               clipBehavior: Clip.none,
@@ -257,6 +260,7 @@ class StationeryEmptyState extends StatelessWidget {
             ),
           ],
         ],
+        ),
       ),
     );
   }

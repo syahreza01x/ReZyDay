@@ -260,34 +260,35 @@ class AppDatabase {
     await db.delete('events', where: 'id = ?', whereArgs: [eventId]);
   }
 
-  /// Removes previously cached synced events belonging to accounts/calendars
-  /// outside [allowedCalendarIds]. Local & pending events are preserved.
+  /// Removes previously cached synced/dirty events belonging to accounts/calendars
+  /// outside [allowedCalendarIds]. Refuses to wipe all rows when
+  /// [allowedCalendarIds] is empty so transient provider glitches cannot erase data.
   Future<void> purgeSyncedEventsNotInCalendars(
     Set<String> allowedCalendarIds,
   ) async {
+    if (allowedCalendarIds.isEmpty) return;
     final db = await database;
-    if (allowedCalendarIds.isEmpty) {
-      await db.delete(
-        'events',
-        where: 'sync_status = ?',
-        whereArgs: [EventSyncStatus.synced.name],
-      );
-      return;
-    }
     final placeholders = List.filled(allowedCalendarIds.length, '?').join(',');
     await db.delete(
       'events',
-      where: 'sync_status = ? AND calendar_id NOT IN ($placeholders)',
-      whereArgs: [EventSyncStatus.synced.name, ...allowedCalendarIds],
+      where:
+          'sync_status IN (?, ?) AND calendar_id NOT IN ($placeholders)',
+      whereArgs: [
+        EventSyncStatus.synced.name,
+        EventSyncStatus.pendingUpload.name,
+        ...allowedCalendarIds,
+      ],
     );
   }
 
   /// Replaces synced Google/device events inside `[windowStart, windowEnd)`
-  /// without ever touching `localOnly` or `pending_*` local changes.
+  /// without ever touching `localOnly` or `pendingCreate`/`Update`/`Delete` changes.
+  /// Also refuses to wipe cached rows if [allowDeleteMissing] is false.
   Future<void> replaceSyncedEventsInWindow({
     required DateTime windowStart,
     required DateTime windowEnd,
     required List<AgendaEvent> incoming,
+    bool allowDeleteMissing = true,
   }) async {
     final db = await database;
     final startMs = windowStart.millisecondsSinceEpoch;
@@ -309,15 +310,20 @@ class AppDatabase {
           .whereType<String>()
           .toSet();
 
-      // Remove previous synced rows inside the refreshed window.
-      await txn.delete(
-        'events',
-        where: 'sync_status = ? AND start_at >= ? AND start_at < ?',
-        whereArgs: [EventSyncStatus.synced.name, startMs, endMs],
-      );
+      if (allowDeleteMissing) {
+        // Remove previous provider-backed rows inside the refreshed window.
+        await txn.delete(
+          'events',
+          where: 'sync_status IN (?, ?) AND start_at >= ? AND start_at < ?',
+          whereArgs: [
+            EventSyncStatus.synced.name,
+            EventSyncStatus.pendingUpload.name,
+            startMs,
+            endMs,
+          ],
+        );
+      }
 
-      // Remove any synced non-recurring rows matching fresh deviceEventId outside window
-      // (e.g. if an event was rescheduled into this window from outside).
       final batch = txn.batch();
       for (final ev in incoming) {
         if (ev.deviceEventId != null &&

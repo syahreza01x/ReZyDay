@@ -42,6 +42,7 @@ class AgendaStore extends ChangeNotifier {
   bool _isSyncing = false;
   bool _calendarPermissionGranted = false;
   bool _notificationPermissionGranted = false;
+  bool _deviceAutoSyncEnabled = true;
   bool _localRemindersEnabled = true;
   bool _remindGoogleEventsLocally = false;
   DateTime? _lastSyncAt;
@@ -58,6 +59,7 @@ class AgendaStore extends ChangeNotifier {
   bool get isSyncing => _isSyncing;
   bool get calendarPermissionGranted => _calendarPermissionGranted;
   bool get notificationPermissionGranted => _notificationPermissionGranted;
+  bool get deviceAutoSyncEnabled => _deviceAutoSyncEnabled;
   bool get localRemindersEnabled => _localRemindersEnabled;
   bool get remindGoogleEventsLocally => _remindGoogleEventsLocally;
   DateTime? get lastSyncAt => _lastSyncAt;
@@ -150,10 +152,15 @@ class AgendaStore extends ChangeNotifier {
   Future<void> refreshPermissions() async {
     final calPerm = await _calendarBridge.hasPermission();
     final notifPerm = await _reminderBridge.hasPermission();
+    final syncStatus = await _calendarBridge.getSyncStatus();
+    final autoSync =
+        syncStatus.masterAutoSync && syncStatus.calendarAutoSync;
     if (calPerm != _calendarPermissionGranted ||
-        notifPerm != _notificationPermissionGranted) {
+        notifPerm != _notificationPermissionGranted ||
+        autoSync != _deviceAutoSyncEnabled) {
       _calendarPermissionGranted = calPerm;
       _notificationPermissionGranted = notifPerm;
+      _deviceAutoSyncEnabled = autoSync;
       notifyListeners();
     }
   }
@@ -252,6 +259,11 @@ class AgendaStore extends ChangeNotifier {
       // 1. Push pending offline changes first.
       await _pushPendingEvents();
 
+      // 1b. Read Android Auto-Sync status so the UI can surface clear guidance.
+      final syncStatus = await _calendarBridge.getSyncStatus();
+      _deviceAutoSyncEnabled =
+          syncStatus.masterAutoSync && syncStatus.calendarAutoSync;
+
       // 2. Refresh calendar list restricted strictly to the target Google account.
       final rawCalendars = await _calendarBridge.getCalendars();
       final deviceCalendars = rawCalendars
@@ -259,29 +271,36 @@ class AgendaStore extends ChangeNotifier {
               c.isGoogle &&
               c.accountName.toLowerCase() == kTargetGoogleAccount.toLowerCase())
           .toList();
-      await _db.upsertCalendars(deviceCalendars);
 
-      // 3. Pull event instances in a generous window around anchor/now.
-      final ref = dateOnly(anchor ?? DateTime.now());
-      final windowStart = ref.subtract(const Duration(days: 90));
-      final windowEnd = ref.add(const Duration(days: 210));
-      final allIds = deviceCalendars.map((c) => c.id).toList();
-      final fetched = allIds.isEmpty
-          ? const <AgendaEvent>[]
-          : await _calendarBridge.getEvents(
-              start: windowStart,
-              end: windowEnd,
-              calendarIds: allIds,
-            );
+      // Anti-wipe safeguard: never wipe cached local calendars/events if the
+      // device provider temporarily returns an empty calendar list.
+      if (deviceCalendars.isNotEmpty) {
+        await _db.upsertCalendars(deviceCalendars);
 
-      await _db.replaceSyncedEventsInWindow(
-        windowStart: windowStart,
-        windowEnd: windowEnd,
-        incoming: fetched,
-      );
-      await _db.purgeSyncedEventsNotInCalendars(allIds.toSet());
+        // 3. Pull event instances in a generous window around anchor/now.
+        final ref = dateOnly(anchor ?? DateTime.now());
+        final windowStart = ref.subtract(const Duration(days: 90));
+        final windowEnd = ref.add(const Duration(days: 210));
+        final allIds = deviceCalendars.map((c) => c.id).toList();
+        final fetched = await _calendarBridge.getEvents(
+          start: windowStart,
+          end: windowEnd,
+          calendarIds: allIds,
+        );
 
-      // 4. Ask Android sync adapter to sync with Google servers too.
+        await _db.replaceSyncedEventsInWindow(
+          windowStart: windowStart,
+          windowEnd: windowEnd,
+          incoming: fetched,
+          allowDeleteMissing: true,
+        );
+        await _db.purgeSyncedEventsNotInCalendars(allIds.toSet());
+      } else {
+        _lastSyncError =
+            'Kalender Google utama tidak terbaca — data lokal tetap dipertahankan.';
+      }
+
+      // 4. Ask Android sync adapter to sync with Google servers (ignoring Auto-Sync off).
       await _calendarBridge.requestSync();
 
       _lastSyncAt = DateTime.now();
@@ -314,21 +333,21 @@ class AgendaStore extends ChangeNotifier {
             if (ev.isLocal) continue;
             final newDeviceId = await _calendarBridge.createEvent(ev);
             await _db.deleteEventById(ev.id);
-            final synced = ev.copyWith(
+            final uploaded = ev.copyWith(
               id: ev.isRecurring
                   ? 'gcal_${newDeviceId}_${ev.startAt.millisecondsSinceEpoch}'
                   : 'gcal_$newDeviceId',
               deviceEventId: newDeviceId,
-              syncStatus: EventSyncStatus.synced,
+              syncStatus: EventSyncStatus.pendingUpload,
               updatedAt: DateTime.now(),
             );
-            await _db.upsertEvent(synced);
+            await _db.upsertEvent(uploaded);
           case EventSyncStatus.pendingUpdate:
             if (ev.isLocal || ev.deviceEventId == null) continue;
             await _calendarBridge.updateEvent(ev);
             await _db.upsertEvent(
               ev.copyWith(
-                syncStatus: EventSyncStatus.synced,
+                syncStatus: EventSyncStatus.pendingUpload,
                 updatedAt: DateTime.now(),
               ),
             );
@@ -337,6 +356,7 @@ class AgendaStore extends ChangeNotifier {
               await _calendarBridge.deleteEvent(ev.deviceEventId!);
             }
             await _db.deleteEventById(ev.id);
+          case EventSyncStatus.pendingUpload:
           case EventSyncStatus.synced:
           case EventSyncStatus.localOnly:
             break;
@@ -406,7 +426,7 @@ class AgendaStore extends ChangeNotifier {
                 ? 'gcal_${deviceId}_${normalizedStart.millisecondsSinceEpoch}'
                 : 'gcal_$deviceId',
             deviceEventId: deviceId,
-            syncStatus: EventSyncStatus.synced,
+            syncStatus: EventSyncStatus.pendingUpload,
           );
         } catch (_) {
           // Keep as pendingCreate so offline work is never lost.
@@ -451,7 +471,7 @@ class AgendaStore extends ChangeNotifier {
       if (_calendarPermissionGranted && _calendarBridge.isSupported) {
         try {
           await _calendarBridge.updateEvent(updated);
-          updated = updated.copyWith(syncStatus: EventSyncStatus.synced);
+          updated = updated.copyWith(syncStatus: EventSyncStatus.pendingUpload);
         } catch (_) {}
       }
     } else {
@@ -461,7 +481,7 @@ class AgendaStore extends ChangeNotifier {
           final deviceId = await _calendarBridge.createEvent(updated);
           updated = updated.copyWith(
             deviceEventId: deviceId,
-            syncStatus: EventSyncStatus.synced,
+            syncStatus: EventSyncStatus.pendingUpload,
           );
         } catch (_) {}
       }

@@ -125,20 +125,35 @@ class _TodayScreenState extends State<TodayScreen> {
                       ),
                     ),
                     if (!isViewingToday)
-                      TextButton(
+                      OutlinedButton(
                         onPressed: () {
                           HapticFeedback.selectionClick();
                           widget.onSelectDate(today);
                         },
-                        style: TextButton.styleFrom(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: tokens.surface.withOpacity(0.94),
+                          foregroundColor: tokens.accent,
+                          side: BorderSide(
+                            color: tokens.accent.withOpacity(0.45),
+                            width: 1.2,
+                          ),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
+                            horizontal: 11,
                             vertical: 4,
                           ),
                           minimumSize: const Size(0, 32),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        child: const Text('Hari Ini'),
+                        child: Text(
+                          'Hari Ini',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: tokens.accent,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -425,9 +440,8 @@ class _TodayScreenState extends State<TodayScreen> {
               child: StationeryEmptyState(
                 kind: EmptyArtKind.schedule,
                 title: 'Belum ada jadwal',
-                message: isViewingToday
-                    ? 'Hari ini masih kosong. Tambah jadwal baru atau sinkronkan Google Calendar.'
-                    : 'Tidak ada jadwal di tanggal ini.',
+                message:
+                    'Tanggal ini masih kosong. Tambah jadwal baru atau sinkronkan Google Calendar.',
                 actionLabel: 'Tambah Jadwal',
                 onAction: () =>
                     widget.onOpenEventEditor(initialDate: selected),

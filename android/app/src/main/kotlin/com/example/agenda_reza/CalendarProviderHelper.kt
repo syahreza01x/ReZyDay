@@ -110,11 +110,14 @@ class CalendarProviderHelper(private val context: Context) {
             CalendarContract.Instances.DISPLAY_COLOR,
             CalendarContract.Instances.STATUS,
             CalendarContract.Events.DELETED,
+            CalendarContract.Events.DIRTY,
         )
 
+        // NULL-safe filters: newly inserted events may have eventStatus=NULL
+        // until Google Calendar's sync adapter assigns STATUS_CONFIRMED.
         val selectionParts = mutableListOf(
-            "${CalendarContract.Events.DELETED} != 1",
-            "${CalendarContract.Instances.STATUS} != ${CalendarContract.Events.STATUS_CANCELED}",
+            "(${CalendarContract.Events.DELETED} IS NULL OR ${CalendarContract.Events.DELETED} != 1)",
+            "(${CalendarContract.Instances.STATUS} IS NULL OR ${CalendarContract.Instances.STATUS} != ${CalendarContract.Events.STATUS_CANCELED})",
         )
         val selectionArgs = mutableListOf<String>()
 
@@ -145,6 +148,7 @@ class CalendarProviderHelper(private val context: Context) {
             val allDayIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
             val rruleIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.RRULE)
             val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.DISPLAY_COLOR)
+            val dirtyIdx = cursor.getColumnIndexOrThrow(CalendarContract.Events.DIRTY)
 
             while (cursor.moveToNext()) {
                 val eventId = cursor.getLong(eventIdIdx)
@@ -157,6 +161,7 @@ class CalendarProviderHelper(private val context: Context) {
                 val isAllDay = !cursor.isNull(allDayIdx) && cursor.getInt(allDayIdx) == 1
                 val rrule = cursor.getString(rruleIdx)?.takeIf { it.isNotBlank() }
                 val rawColor = if (cursor.isNull(colorIdx)) 0xFF1565F0.toInt() else cursor.getInt(colorIdx)
+                val isDirty = !cursor.isNull(dirtyIdx) && cursor.getInt(dirtyIdx) == 1
 
                 rawItems.add(
                     RawInstance(
@@ -170,6 +175,7 @@ class CalendarProviderHelper(private val context: Context) {
                         isAllDay = isAllDay,
                         rrule = rrule,
                         colorValue = normalizeOpaqueColor(rawColor),
+                        isDirty = isDirty,
                     ),
                 )
                 eventIds.add(eventId)
@@ -191,6 +197,7 @@ class CalendarProviderHelper(private val context: Context) {
                 "rrule" to item.rrule,
                 "colorValue" to item.colorValue,
                 "reminderMinutes" to reminderMap[item.eventId],
+                "isDirty" to item.isDirty,
             )
         }
     }
@@ -312,6 +319,7 @@ class CalendarProviderHelper(private val context: Context) {
                 if (isAllDay) "UTC" else TimeZone.getDefault().id,
             )
             put(CalendarContract.Events.HAS_ALARM, 1)
+            put(CalendarContract.Events.STATUS, CalendarContract.Events.STATUS_CONFIRMED)
 
             if (!rrule.isNullOrBlank()) {
                 put(CalendarContract.Events.RRULE, rrule)
@@ -422,6 +430,7 @@ class CalendarProviderHelper(private val context: Context) {
                     val extras = Bundle().apply {
                         putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
                         putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true)
+                        putBoolean(ContentResolver.SYNC_EXTRAS_IGNORE_SETTINGS, true)
                     }
                     ContentResolver.requestSync(
                         Account(accountName, accountType),
@@ -440,6 +449,7 @@ class CalendarProviderHelper(private val context: Context) {
             val extras = Bundle().apply {
                 putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
                 putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true)
+                putBoolean(ContentResolver.SYNC_EXTRAS_IGNORE_SETTINGS, true)
             }
             ContentResolver.requestSync(
                 Account(TARGET_GOOGLE_ACCOUNT, "com.google"),
@@ -449,6 +459,26 @@ class CalendarProviderHelper(private val context: Context) {
         } catch (_: Exception) {
             // Best-effort manual sync nudge.
         }
+    }
+
+    fun getSyncStatus(): Map<String, Boolean> {
+        val masterAutoSync = try {
+            ContentResolver.getMasterSyncAutomatically()
+        } catch (_: Exception) {
+            true
+        }
+        val calendarAutoSync = try {
+            ContentResolver.getSyncAutomatically(
+                Account(TARGET_GOOGLE_ACCOUNT, "com.google"),
+                CalendarContract.AUTHORITY,
+            )
+        } catch (_: Exception) {
+            true
+        }
+        return mapOf(
+            "masterAutoSync" to masterAutoSync,
+            "calendarAutoSync" to calendarAutoSync,
+        )
     }
 
     private fun normalizeOpaqueColor(raw: Int): Int {
@@ -470,6 +500,7 @@ class CalendarProviderHelper(private val context: Context) {
         val isAllDay: Boolean,
         val rrule: String?,
         val colorValue: Int,
+        val isDirty: Boolean,
     )
 
     companion object {

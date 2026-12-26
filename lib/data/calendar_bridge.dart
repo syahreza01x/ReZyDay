@@ -119,4 +119,22 @@ class CalendarBridge {
       await _channel.invokeMethod<bool>('requestSync');
     } catch (_) {}
   }
+
+  /// Returns whether Android master Auto-Sync and calendar Auto-Sync are active.
+  Future<({bool masterAutoSync, bool calendarAutoSync})> getSyncStatus() async {
+    if (!isSupported) {
+      return (masterAutoSync: true, calendarAutoSync: true);
+    }
+    try {
+      final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getSyncStatus',
+      );
+      return (
+        masterAutoSync: (raw?['masterAutoSync'] as bool?) ?? true,
+        calendarAutoSync: (raw?['calendarAutoSync'] as bool?) ?? true,
+      );
+    } catch (_) {
+      return (masterAutoSync: true, calendarAutoSync: true);
+    }
+  }
 }

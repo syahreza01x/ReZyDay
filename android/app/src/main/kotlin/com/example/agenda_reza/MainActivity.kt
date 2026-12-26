@@ -238,6 +238,9 @@ class MainActivity : FlutterActivity() {
                     true
                 }
             }
+            "getSyncStatus" -> {
+                result.success(calendarHelper.getSyncStatus())
+            }
             else -> result.notImplemented()
         }
     }
