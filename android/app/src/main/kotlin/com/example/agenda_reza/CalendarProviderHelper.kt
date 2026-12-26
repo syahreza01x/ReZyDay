@@ -110,7 +110,6 @@ class CalendarProviderHelper(private val context: Context) {
             CalendarContract.Instances.DISPLAY_COLOR,
             CalendarContract.Instances.STATUS,
             CalendarContract.Events.DELETED,
-            CalendarContract.Events.DIRTY,
         )
 
         // NULL-safe filters: newly inserted events may have eventStatus=NULL
@@ -148,7 +147,6 @@ class CalendarProviderHelper(private val context: Context) {
             val allDayIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
             val rruleIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.RRULE)
             val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.DISPLAY_COLOR)
-            val dirtyIdx = cursor.getColumnIndexOrThrow(CalendarContract.Events.DIRTY)
 
             while (cursor.moveToNext()) {
                 val eventId = cursor.getLong(eventIdIdx)
@@ -161,7 +159,6 @@ class CalendarProviderHelper(private val context: Context) {
                 val isAllDay = !cursor.isNull(allDayIdx) && cursor.getInt(allDayIdx) == 1
                 val rrule = cursor.getString(rruleIdx)?.takeIf { it.isNotBlank() }
                 val rawColor = if (cursor.isNull(colorIdx)) 0xFF1565F0.toInt() else cursor.getInt(colorIdx)
-                val isDirty = !cursor.isNull(dirtyIdx) && cursor.getInt(dirtyIdx) == 1
 
                 rawItems.add(
                     RawInstance(
@@ -175,14 +172,15 @@ class CalendarProviderHelper(private val context: Context) {
                         isAllDay = isAllDay,
                         rrule = rrule,
                         colorValue = normalizeOpaqueColor(rawColor),
-                        isDirty = isDirty,
                     ),
                 )
                 eventIds.add(eventId)
             }
         }
 
-        val reminderMap = loadFirstReminders(eventIds.toList())
+        val idList = eventIds.toList()
+        val reminderMap = loadFirstReminders(idList)
+        val dirtyEventIds = loadDirtyEventIds(idList)
 
         return rawItems.map { item ->
             mapOf(
@@ -197,7 +195,7 @@ class CalendarProviderHelper(private val context: Context) {
                 "rrule" to item.rrule,
                 "colorValue" to item.colorValue,
                 "reminderMinutes" to reminderMap[item.eventId],
-                "isDirty" to item.isDirty,
+                "isDirty" to dirtyEventIds.contains(item.eventId),
             )
         }
     }
@@ -395,6 +393,40 @@ class CalendarProviderHelper(private val context: Context) {
         return result
     }
 
+    private fun loadDirtyEventIds(eventIds: List<Long>): Set<Long> {
+        if (eventIds.isEmpty()) return emptySet()
+        val dirtyIds = mutableSetOf<Long>()
+        val chunkSize = 200
+        var offset = 0
+        while (offset < eventIds.size) {
+            val chunk = eventIds.subList(offset, minOf(offset + chunkSize, eventIds.size))
+            val placeholders = chunk.joinToString(",") { "?" }
+            val args = chunk.map { it.toString() }.toTypedArray()
+
+            try {
+                resolver.query(
+                    CalendarContract.Events.CONTENT_URI,
+                    arrayOf(
+                        CalendarContract.Events._ID,
+                        CalendarContract.Events.DIRTY,
+                    ),
+                    "${CalendarContract.Events._ID} IN ($placeholders) AND ${CalendarContract.Events.DIRTY} = 1",
+                    args,
+                    null,
+                )?.use { cursor ->
+                    val idIdx = cursor.getColumnIndexOrThrow(CalendarContract.Events._ID)
+                    while (cursor.moveToNext()) {
+                        dirtyIds.add(cursor.getLong(idIdx))
+                    }
+                }
+            } catch (_: Exception) {
+                // Ignore cleanly if provider denies DIRTY column access.
+            }
+            offset += chunkSize
+        }
+        return dirtyIds
+    }
+
     private fun lookupEventCalendarId(eventId: Long): Long? {
         return try {
             resolver.query(
@@ -500,7 +532,6 @@ class CalendarProviderHelper(private val context: Context) {
         val isAllDay: Boolean,
         val rrule: String?,
         val colorValue: Int,
-        val isDirty: Boolean,
     )
 
     companion object {
