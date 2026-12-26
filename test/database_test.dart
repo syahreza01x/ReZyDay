@@ -289,6 +289,7 @@ void main() {
       ];
 
     final store = AgendaStore(database: db, calendarBridge: bridge);
+    addTearDown(store.dispose);
     await store.initialize();
     await store.syncCalendarsAndEvents();
     expect(store.calendars.length, 1);

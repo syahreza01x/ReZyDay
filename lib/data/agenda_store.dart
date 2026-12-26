@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,6 +50,7 @@ class AgendaStore extends ChangeNotifier {
   DateTime? _lastSyncAt;
   String? _lastSyncError;
   int _idCounter = 0;
+  Timer? _postWriteSyncTimer;
 
   List<CalendarAccount> get calendars => List.unmodifiable(_calendars);
   List<AgendaEvent> get events => List.unmodifiable(_events);
@@ -67,8 +70,28 @@ class AgendaStore extends ChangeNotifier {
   bool get isCalendarSupported => _calendarBridge.isSupported;
   QuickAddBridge get quickAddBridge => _quickAddBridge;
 
-  int get pendingSyncCount =>
-      _events.where((e) => e.syncStatus.needsSync).length;
+  int get pendingSyncCount => _events.where((e) {
+        if (e.syncStatus.needsPushToDevice) return true;
+        if (e.syncStatus == EventSyncStatus.pendingUpload &&
+            !_deviceAutoSyncEnabled) {
+          return true;
+        }
+        return false;
+      }).length;
+
+  @override
+  void dispose() {
+    _postWriteSyncTimer?.cancel();
+    super.dispose();
+  }
+
+  void _schedulePostWriteSync(DateTime anchor) {
+    if (!_calendarBridge.isSupported || !_calendarPermissionGranted) return;
+    _postWriteSyncTimer?.cancel();
+    _postWriteSyncTimer = Timer(const Duration(seconds: 4), () {
+      syncCalendarsAndEvents(anchor: anchor);
+    });
+  }
 
   List<CalendarAccount> get writableCalendars =>
       _calendars.where((c) => c.isWritable).toList();
@@ -436,6 +459,9 @@ class AgendaStore extends ChangeNotifier {
       await _db.upsertEvent(item);
       await reload();
       await _syncEventReminder(item);
+      if (!isLocalTarget) {
+        _schedulePostWriteSync(normalizedStart);
+      }
       return item;
     }
 
@@ -490,6 +516,9 @@ class AgendaStore extends ChangeNotifier {
     await _db.upsertEvent(updated);
     await reload();
     await _syncEventReminder(updated);
+    if (!isLocalTarget) {
+      _schedulePostWriteSync(normalizedStart);
+    }
     return updated;
   }
 
@@ -512,6 +541,7 @@ class AgendaStore extends ChangeNotifier {
           }
         }
         await reload();
+        _schedulePostWriteSync(event.startAt);
         return;
       } catch (_) {}
     }
