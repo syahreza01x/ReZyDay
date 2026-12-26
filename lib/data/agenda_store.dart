@@ -252,8 +252,13 @@ class AgendaStore extends ChangeNotifier {
       // 1. Push pending offline changes first.
       await _pushPendingEvents();
 
-      // 2. Refresh calendar list while keeping local filter/default settings.
-      final deviceCalendars = await _calendarBridge.getCalendars();
+      // 2. Refresh calendar list restricted strictly to the target Google account.
+      final rawCalendars = await _calendarBridge.getCalendars();
+      final deviceCalendars = rawCalendars
+          .where((c) =>
+              c.isGoogle &&
+              c.accountName.toLowerCase() == kTargetGoogleAccount.toLowerCase())
+          .toList();
       await _db.upsertCalendars(deviceCalendars);
 
       // 3. Pull event instances in a generous window around anchor/now.
@@ -261,17 +266,20 @@ class AgendaStore extends ChangeNotifier {
       final windowStart = ref.subtract(const Duration(days: 90));
       final windowEnd = ref.add(const Duration(days: 210));
       final allIds = deviceCalendars.map((c) => c.id).toList();
-      final fetched = await _calendarBridge.getEvents(
-        start: windowStart,
-        end: windowEnd,
-        calendarIds: allIds.isEmpty ? null : allIds,
-      );
+      final fetched = allIds.isEmpty
+          ? const <AgendaEvent>[]
+          : await _calendarBridge.getEvents(
+              start: windowStart,
+              end: windowEnd,
+              calendarIds: allIds,
+            );
 
       await _db.replaceSyncedEventsInWindow(
         windowStart: windowStart,
         windowEnd: windowEnd,
         incoming: fetched,
       );
+      await _db.purgeSyncedEventsNotInCalendars(allIds.toSet());
 
       // 4. Ask Android sync adapter to sync with Google servers too.
       await _calendarBridge.requestSync();
@@ -653,6 +661,17 @@ class AgendaStore extends ChangeNotifier {
   }
 
   // ─────────────────────────── Queries ───────────────────────────
+
+  /// Returns a clean label for secondary sub-calendars only, never showing emails.
+  String? eventCalendarBadge(AgendaEvent event) {
+    if (event.isLocal) return 'Lokal';
+    final cal = calendarById(event.calendarId);
+    if (cal == null || cal.isPrimary) return null;
+    if (cal.name.contains('@') || cal.name == 'Kalender Utama' || cal.name == 'Google Calendar') {
+      return null;
+    }
+    return cal.name;
+  }
 
   List<AgendaEvent> eventsOnDate(DateTime day) {
     final hidden = _hiddenCalendarIds;

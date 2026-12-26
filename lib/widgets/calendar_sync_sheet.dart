@@ -157,23 +157,12 @@ class CalendarSyncSheet extends StatelessWidget {
 
                   const SizedBox(height: 16),
 
-                  // Multi-calendar list
-                  PersonaSectionHeading(
-                    title: 'Daftar Kalender (${calendars.length})',
-                  ),
-                  const SizedBox(height: 8),
-                  if (calendars.isEmpty)
-                    StationerySurface(
-                      padding: const EdgeInsets.all(14),
-                      child: Text(
-                        hasCalPerm
-                            ? 'Belum ada kalender Google yang disinkronkan di perangkat ini.'
-                            : 'Aktifkan izin kalender di atas untuk menampilkan daftar kalender Google kamu.',
-                        style: textTheme.bodySmall
-                            ?.copyWith(color: tokens.inkMuted),
-                      ),
-                    )
-                  else
+                  // Multi-calendar visibility toggles (strictly scoped to single account, no email picker)
+                  if (calendars.length > 1) ...[
+                    const PersonaSectionHeading(
+                      title: 'Kalender Ditampilkan',
+                    ),
+                    const SizedBox(height: 8),
                     ...calendars.map((cal) {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -197,43 +186,13 @@ class CalendarSyncSheet extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            cal.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: textTheme.bodyMedium
-                                                ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                        if (cal.isDefaultWrite) ...[
-                                          const SizedBox(width: 6),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 1.5,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: tokens.accentSoft,
-                                              borderRadius:
-                                                  BorderRadius.circular(5),
-                                            ),
-                                            child: Text(
-                                              'Default',
-                                              style: textTheme.labelSmall
-                                                  ?.copyWith(
-                                                fontSize: 9.5,
-                                                color: tokens.accent,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ],
+                                    Text(
+                                      cal.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                     Text(
                                       '${cal.subtitle}${cal.isWritable ? '' : ' · Hanya-baca'}',
@@ -246,18 +205,6 @@ class CalendarSyncSheet extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              if (cal.isWritable && !cal.isDefaultWrite)
-                                IconButton(
-                                  tooltip: 'Jadikan kalender default simpan',
-                                  onPressed: () {
-                                    HapticFeedback.selectionClick();
-                                    store.setDefaultWriteCalendar(cal.id);
-                                  },
-                                  icon: Icon(
-                                    Icons.star_border_rounded,
-                                    color: tokens.inkMuted,
-                                  ),
-                                ),
                               Switch.adaptive(
                                 value: cal.isVisible,
                                 onChanged: (_) {
@@ -270,6 +217,16 @@ class CalendarSyncSheet extends StatelessWidget {
                         ),
                       );
                     }),
+                  ] else if (hasCalPerm && calendars.isEmpty) ...[
+                    StationerySurface(
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        'Kalender Google utama belum ditemukan atau sinkronisasi perangkat masih berjalan.',
+                        style: textTheme.bodySmall
+                            ?.copyWith(color: tokens.inkMuted),
+                      ),
+                    ),
+                  ],
 
                   const SizedBox(height: 14),
                   const PersonaSectionHeading(title: 'Notifikasi Lokal'),

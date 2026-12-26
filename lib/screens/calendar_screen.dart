@@ -309,65 +309,71 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
         const SizedBox(height: 12),
 
-        // Multi-calendar Filter Chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              ActionChip(
-                avatar: Icon(
-                  store.calendarPermissionGranted
-                      ? Icons.sync_rounded
-                      : Icons.add_link_rounded,
-                  size: 16,
-                  color: tokens.accent,
-                ),
-                label: Text(
-                  store.calendarPermissionGranted ? 'Atur Kalender' : 'Hubungkan Google',
-                ),
-                onPressed: widget.onOpenSync,
-                backgroundColor: tokens.surface,
-                side: BorderSide(color: tokens.border),
-              ),
-              const SizedBox(width: 8),
-              ...store.calendars.map((cal) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    selected: cal.isVisible,
-                    showCheckmark: false,
-                    avatar: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: cal.isVisible ? cal.color : tokens.inkMuted.withOpacity(0.4),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    label: Text(
-                      cal.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    selectedColor: cal.color.withOpacity(0.14),
-                    backgroundColor: tokens.surface,
-                    side: BorderSide(
-                      color: cal.isVisible
-                          ? cal.color.withOpacity(0.6)
-                          : tokens.border,
-                    ),
-                    onSelected: (_) {
-                      HapticFeedback.selectionClick();
-                      store.toggleCalendarVisibility(cal.id);
-                    },
+        // Show filter chips only when there are multiple sub-calendars or sync is not yet active.
+        if (!store.calendarPermissionGranted || store.calendars.length > 1) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ActionChip(
+                  avatar: Icon(
+                    store.calendarPermissionGranted
+                        ? Icons.sync_rounded
+                        : Icons.add_link_rounded,
+                    size: 16,
+                    color: tokens.accent,
                   ),
-                );
-              }),
-            ],
+                  label: Text(
+                    store.calendarPermissionGranted
+                        ? 'Atur Kalender'
+                        : 'Hubungkan Google',
+                  ),
+                  onPressed: widget.onOpenSync,
+                  backgroundColor: tokens.surface,
+                  side: BorderSide(color: tokens.border),
+                ),
+                const SizedBox(width: 8),
+                ...store.calendars.map((cal) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      selected: cal.isVisible,
+                      showCheckmark: false,
+                      avatar: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: cal.isVisible
+                              ? cal.color
+                              : tokens.inkMuted.withOpacity(0.4),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      label: Text(
+                        cal.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      selectedColor: cal.color.withOpacity(0.14),
+                      backgroundColor: tokens.surface,
+                      side: BorderSide(
+                        color: cal.isVisible
+                            ? cal.color.withOpacity(0.6)
+                            : tokens.border,
+                      ),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        store.toggleCalendarVisibility(cal.id);
+                      },
+                    ),
+                  );
+                }),
+              ],
+            ),
           ),
-        ),
-
-        const SizedBox(height: 16),
+          const SizedBox(height: 16),
+        ] else
+          const SizedBox(height: 16),
 
         // Selected Date Agenda
         PersonaSectionHeading(
@@ -429,12 +435,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
           )
         else ...[
           ...events.map((ev) {
-            final calName = ev.isLocal
-                ? 'Lokal'
-                : store.calendarById(ev.calendarId)?.name;
             return EventAgendaTile(
               event: ev,
-              calendarName: calName,
+              calendarName: store.eventCalendarBadge(ev),
               onTap: () => widget.onOpenEventEditor(event: ev),
             );
           }),

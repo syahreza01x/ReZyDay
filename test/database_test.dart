@@ -240,22 +240,51 @@ void main() {
     );
   });
 
-  test('AgendaStore queues offline event and pushes on next sync', () async {
+  test('AgendaStore filters strictly to target account and hides email names',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final db = await openTestDb();
     addTearDown(db.close);
 
+    final targetCal = CalendarAccount.fromDeviceMap({
+      'id': '1',
+      'name': kTargetGoogleAccount,
+      'accountName': kTargetGoogleAccount,
+      'accountType': 'com.google',
+      'colorValue': 0xFF1565F0,
+      'isWritable': true,
+      'isPrimary': true,
+      'isGoogle': true,
+    });
+    final otherCal = CalendarAccount.fromDeviceMap({
+      'id': '99',
+      'name': 'other@gmail.com',
+      'accountName': 'other@gmail.com',
+      'accountType': 'com.google',
+      'colorValue': 0xFF157A57,
+      'isWritable': true,
+      'isPrimary': true,
+      'isGoogle': true,
+    });
+
+    expect(targetCal.name, 'Kalender Utama');
+    expect(targetCal.name.contains('@'), isFalse);
+    expect(targetCal.subtitle.contains('@'), isFalse);
+
+    final today = dateOnly(DateTime.now());
     final bridge = FakeCalendarBridge()
-      ..deviceCalendars = [
-        const CalendarAccount(
-          id: '1',
-          name: 'Reza Google',
-          accountName: 'reza@gmail.com',
-          accountType: 'com.google',
-          colorValue: 0xFF1565F0,
-          isWritable: true,
-          isPrimary: true,
-          isGoogle: true,
+      ..deviceCalendars = [targetCal, otherCal]
+      ..deviceEvents = [
+        AgendaEvent(
+          id: 'gcal_999',
+          deviceEventId: '999',
+          calendarId: '99',
+          title: 'Dari Email Lain',
+          startAt: today.add(const Duration(hours: 8)),
+          endAt: today.add(const Duration(hours: 9)),
+          colorValue: 0xFF157A57,
+          syncStatus: EventSyncStatus.synced,
+          updatedAt: today,
         ),
       ];
 
@@ -263,10 +292,11 @@ void main() {
     await store.initialize();
     await store.syncCalendarsAndEvents();
     expect(store.calendars.length, 1);
+    expect(store.calendars.first.id, '1');
+    expect(store.events, isEmpty);
 
     // Simulate offline write failure -> queued as pendingCreate.
     bridge.failWrites = true;
-    final today = dateOnly(DateTime.now());
     final created = await store.saveEvent(
       calendarId: '1',
       title: 'Presentasi Skripsi',
@@ -282,9 +312,9 @@ void main() {
     final err = await store.syncCalendarsAndEvents();
     expect(err, isNull);
     expect(store.pendingSyncCount, 0);
-    expect(bridge.deviceEvents.length, 1);
-    expect(bridge.deviceEvents.first.title, 'Presentasi Skripsi');
+    expect(bridge.deviceEvents.any((e) => e.title == 'Presentasi Skripsi'), isTrue);
     expect(store.events.first.syncStatus, EventSyncStatus.synced);
+    expect(store.eventCalendarBadge(store.events.first), isNull);
   });
 
   test('tasks and daily notes CRUD & filtering work end to end', () async {

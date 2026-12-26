@@ -260,6 +260,28 @@ class AppDatabase {
     await db.delete('events', where: 'id = ?', whereArgs: [eventId]);
   }
 
+  /// Removes previously cached synced events belonging to accounts/calendars
+  /// outside [allowedCalendarIds]. Local & pending events are preserved.
+  Future<void> purgeSyncedEventsNotInCalendars(
+    Set<String> allowedCalendarIds,
+  ) async {
+    final db = await database;
+    if (allowedCalendarIds.isEmpty) {
+      await db.delete(
+        'events',
+        where: 'sync_status = ?',
+        whereArgs: [EventSyncStatus.synced.name],
+      );
+      return;
+    }
+    final placeholders = List.filled(allowedCalendarIds.length, '?').join(',');
+    await db.delete(
+      'events',
+      where: 'sync_status = ? AND calendar_id NOT IN ($placeholders)',
+      whereArgs: [EventSyncStatus.synced.name, ...allowedCalendarIds],
+    );
+  }
+
   /// Replaces synced Google/device events inside `[windowStart, windowEnd)`
   /// without ever touching `localOnly` or `pending_*` local changes.
   Future<void> replaceSyncedEventsInWindow({

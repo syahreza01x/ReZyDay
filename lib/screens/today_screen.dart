@@ -435,12 +435,9 @@ class _TodayScreenState extends State<TodayScreen> {
             )
           else
             ...events.map((ev) {
-              final calName = ev.isLocal
-                  ? 'Lokal'
-                  : store.calendarById(ev.calendarId)?.name;
               return EventAgendaTile(
                 event: ev,
-                calendarName: calName,
+                calendarName: store.eventCalendarBadge(ev),
                 onTap: () => widget.onOpenEventEditor(event: ev),
               );
             }),

@@ -29,13 +29,13 @@ class CalendarProviderHelper(private val context: Context) {
         )
 
         val list = mutableListOf<Map<String, Any?>>()
-        val sortOrder = "${CalendarContract.Calendars.IS_PRIMARY} DESC, ${CalendarContract.Calendars.ACCOUNT_NAME} ASC, ${CalendarContract.Calendars.CALENDAR_DISPLAY_NAME} ASC"
+        val sortOrder = "${CalendarContract.Calendars.IS_PRIMARY} DESC, ${CalendarContract.Calendars.CALENDAR_DISPLAY_NAME} ASC"
 
         resolver.query(
             CalendarContract.Calendars.CONTENT_URI,
             projection,
-            "${CalendarContract.Calendars.SYNC_EVENTS} = 1",
-            null,
+            "${CalendarContract.Calendars.SYNC_EVENTS} = 1 AND ${CalendarContract.Calendars.ACCOUNT_TYPE} = ? AND LOWER(${CalendarContract.Calendars.ACCOUNT_NAME}) = ?",
+            arrayOf("com.google", TARGET_GOOGLE_ACCOUNT),
             sortOrder,
         )?.use { cursor ->
             val idIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
@@ -49,7 +49,7 @@ class CalendarProviderHelper(private val context: Context) {
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idIdx)
-                val name = cursor.getString(nameIdx) ?: "Kalender"
+                val rawName = cursor.getString(nameIdx)?.trim() ?: ""
                 val accountName = cursor.getString(accountNameIdx) ?: ""
                 val accountType = cursor.getString(accountTypeIdx) ?: ""
                 val owner = cursor.getString(ownerIdx) ?: ""
@@ -60,11 +60,16 @@ class CalendarProviderHelper(private val context: Context) {
                 val isPrimaryFlag = !cursor.isNull(primaryIdx) && cursor.getInt(primaryIdx) == 1
                 val isGoogle = accountType == "com.google"
                 val isPrimary = isPrimaryFlag || (isGoogle && accountName.isNotEmpty() && accountName.equals(owner, ignoreCase = true))
+                val cleanName = if (rawName.isEmpty() || rawName.contains("@") || rawName.equals(accountName, ignoreCase = true)) {
+                    if (isPrimary) "Kalender Utama" else "Google Calendar"
+                } else {
+                    rawName
+                }
 
                 list.add(
                     mapOf(
                         "id" to id.toString(),
-                        "name" to name,
+                        "name" to cleanName,
                         "accountName" to accountName,
                         "accountType" to accountType,
                         "colorValue" to color,
@@ -432,33 +437,15 @@ class CalendarProviderHelper(private val context: Context) {
 
     fun requestSyncAllGoogleAccounts() {
         try {
-            val seen = mutableSetOf<Pair<String, String>>()
-            resolver.query(
-                CalendarContract.Calendars.CONTENT_URI,
-                arrayOf(
-                    CalendarContract.Calendars.ACCOUNT_NAME,
-                    CalendarContract.Calendars.ACCOUNT_TYPE,
-                ),
-                "${CalendarContract.Calendars.SYNC_EVENTS} = 1",
-                null,
-                null,
-            )?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    val name = cursor.getString(0) ?: continue
-                    val type = cursor.getString(1) ?: continue
-                    if (name.isBlank() || type.isBlank()) continue
-                    if (!seen.add(name to type)) continue
-                    val extras = Bundle().apply {
-                        putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
-                        putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true)
-                    }
-                    ContentResolver.requestSync(
-                        Account(name, type),
-                        CalendarContract.AUTHORITY,
-                        extras,
-                    )
-                }
+            val extras = Bundle().apply {
+                putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
+                putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true)
             }
+            ContentResolver.requestSync(
+                Account(TARGET_GOOGLE_ACCOUNT, "com.google"),
+                CalendarContract.AUTHORITY,
+                extras,
+            )
         } catch (_: Exception) {
             // Best-effort manual sync nudge.
         }
@@ -487,5 +474,6 @@ class CalendarProviderHelper(private val context: Context) {
 
     companion object {
         private const val ONE_DAY_MS = 86_400_000L
+        const val TARGET_GOOGLE_ACCOUNT = "kevinilhamsyahreza01@gmail.com"
     }
 }

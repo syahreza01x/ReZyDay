@@ -135,6 +135,16 @@ const List<int> kEventColorPalette = [
 ];
 
 const String kLocalCalendarId = 'local';
+const String kTargetGoogleAccount = 'kevinilhamsyahreza01@gmail.com';
+
+String sanitizeCalendarName(String raw, {required bool isPrimary, required bool isGoogle}) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || trimmed.contains('@')) {
+    if (isPrimary) return 'Kalender Utama';
+    return isGoogle ? 'Google Calendar' : 'Kalender';
+  }
+  return trimmed;
+}
 
 class CalendarAccount {
   const CalendarAccount({
@@ -164,11 +174,10 @@ class CalendarAccount {
   Color get color => Color(colorValue);
 
   String get subtitle {
-    if (accountName.isEmpty) return isGoogle ? 'Google Calendar' : 'Kalender lokal';
-    if (accountName.toLowerCase() == name.toLowerCase()) {
-      return isGoogle ? 'Google Calendar · Utama' : 'Kalender perangkat';
+    if (isGoogle) {
+      return isPrimary ? 'Google Calendar · Utama' : 'Google Calendar';
     }
-    return accountName;
+    return 'Kalender lokal';
   }
 
   CalendarAccount copyWith({
@@ -210,30 +219,42 @@ class CalendarAccount {
       };
 
   factory CalendarAccount.fromMap(Map<String, Object?> map) {
+    final isPrimary = ((map['is_primary'] as int?) ?? 0) == 1;
+    final isGoogle = ((map['is_google'] as int?) ?? 0) == 1;
     return CalendarAccount(
       id: map['id'] as String,
-      name: (map['name'] as String?) ?? 'Kalender',
+      name: sanitizeCalendarName(
+        (map['name'] as String?) ?? '',
+        isPrimary: isPrimary,
+        isGoogle: isGoogle,
+      ),
       accountName: (map['account_name'] as String?) ?? '',
       accountType: (map['account_type'] as String?) ?? '',
       colorValue: (map['color_value'] as int?) ?? 0xFF1565F0,
       isWritable: ((map['is_writable'] as int?) ?? 0) == 1,
-      isPrimary: ((map['is_primary'] as int?) ?? 0) == 1,
-      isGoogle: ((map['is_google'] as int?) ?? 0) == 1,
+      isPrimary: isPrimary,
+      isGoogle: isGoogle,
       isVisible: ((map['is_visible'] as int?) ?? 1) == 1,
       isDefaultWrite: ((map['is_default_write'] as int?) ?? 0) == 1,
     );
   }
 
   factory CalendarAccount.fromDeviceMap(Map<dynamic, dynamic> map) {
+    final isPrimary = (map['isPrimary'] as bool?) ?? false;
+    final isGoogle = (map['isGoogle'] as bool?) ?? false;
     return CalendarAccount(
       id: map['id']?.toString() ?? '',
-      name: (map['name'] as String?) ?? 'Kalender',
+      name: sanitizeCalendarName(
+        (map['name'] as String?) ?? '',
+        isPrimary: isPrimary,
+        isGoogle: isGoogle,
+      ),
       accountName: (map['accountName'] as String?) ?? '',
       accountType: (map['accountType'] as String?) ?? '',
       colorValue: (map['colorValue'] as num?)?.toInt() ?? 0xFF1565F0,
       isWritable: (map['isWritable'] as bool?) ?? false,
-      isPrimary: (map['isPrimary'] as bool?) ?? false,
-      isGoogle: (map['isGoogle'] as bool?) ?? false,
+      isPrimary: isPrimary,
+      isGoogle: isGoogle,
     );
   }
 }

@@ -254,7 +254,6 @@ class _EventEditorSheetState extends State<EventEditorSheet> {
   Widget build(BuildContext context) {
     final tokens = ReZyTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final writableCalendars = widget.store.writableCalendars;
     final viewInsets = MediaQuery.viewInsetsOf(context);
 
     return SafeArea(
@@ -335,70 +334,6 @@ class _EventEditorSheetState extends State<EventEditorSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-
-              // Calendar Target Selector
-              if (!_isReadOnlyCalendar) ...[
-                Text(
-                  'Simpan ke Kalender',
-                  style: textTheme.labelMedium?.copyWith(color: tokens.inkMuted),
-                ),
-                const SizedBox(height: 7),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      ...writableCalendars.map((cal) {
-                        final selected = _calendarId == cal.id;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            selected: selected,
-                            showCheckmark: false,
-                            avatar: Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: cal.color,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            label: Text(cal.name),
-                            selectedColor: cal.color.withOpacity(0.18),
-                            side: BorderSide(
-                              color: selected ? cal.color : tokens.border,
-                            ),
-                            onSelected: (_) {
-                              setState(() {
-                                _calendarId = cal.id;
-                                _colorValue = cal.colorValue;
-                              });
-                            },
-                          ),
-                        );
-                      }),
-                      ChoiceChip(
-                        selected: _calendarId == kLocalCalendarId,
-                        showCheckmark: false,
-                        avatar: Icon(
-                          Icons.smartphone_rounded,
-                          size: 14,
-                          color: tokens.inkMuted,
-                        ),
-                        label: const Text('Lokal saja'),
-                        selectedColor: tokens.accentSoft,
-                        side: BorderSide(
-                          color: _calendarId == kLocalCalendarId
-                              ? tokens.accent
-                              : tokens.border,
-                        ),
-                        onSelected: (_) =>
-                            setState(() => _calendarId = kLocalCalendarId),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
 
               SwitchListTile.adaptive(
                 value: _isAllDay,
