@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
         calendarHelper = CalendarProviderHelper(applicationContext)
         ReminderScheduler.ensureChannel(applicationContext)
         requestHighRefreshRate()
+        ReZyDayWidgetUpdater.updateAll(applicationContext)
         handleQuickAddIntent(intent)
         handleWidgetIntent(intent)
     }
