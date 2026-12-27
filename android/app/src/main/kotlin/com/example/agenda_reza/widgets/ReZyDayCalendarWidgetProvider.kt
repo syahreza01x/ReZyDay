@@ -156,10 +156,16 @@ class ReZyDayCalendarWidgetProvider : AppWidgetProvider() {
                 ),
             )
 
-            // Populate 6 rows x 7 columns cleanly
+            // Populate only the week rows actually needed (4, 5, or 6) and hide unused trailing rows.
+            val rowsNeeded = (leadingBlanks + daysInMonth + 6) / 7
             for (row in 0 until 6) {
                 val rowId = rowIds[row]
                 views.removeAllViews(rowId)
+                if (row >= rowsNeeded) {
+                    views.setViewVisibility(rowId, View.GONE)
+                    continue
+                }
+                views.setViewVisibility(rowId, View.VISIBLE)
                 for (col in 0 until 7) {
                     val cellIdx = row * 7 + col
                     val dayNum = cellIdx - leadingBlanks + 1
