@@ -9,6 +9,7 @@ import 'app_database.dart';
 import 'calendar_bridge.dart';
 import 'quick_add_bridge.dart';
 import 'reminder_bridge.dart';
+import 'widget_bridge.dart';
 
 class AgendaStore extends ChangeNotifier {
   AgendaStore({
@@ -17,17 +18,20 @@ class AgendaStore extends ChangeNotifier {
     CalendarBridge? calendarBridge,
     ReminderBridge? reminderBridge,
     QuickAddBridge? quickAddBridge,
+    WidgetBridge? widgetBridge,
   })  : _db = database,
         _prefs = preferences,
         _calendarBridge = calendarBridge ?? CalendarBridge(),
         _reminderBridge = reminderBridge ?? ReminderBridge(),
-        _quickAddBridge = quickAddBridge ?? QuickAddBridge();
+        _quickAddBridge = quickAddBridge ?? QuickAddBridge(),
+        _widgetBridge = widgetBridge ?? WidgetBridge();
 
   final AppDatabase _db;
   SharedPreferences? _prefs;
   final CalendarBridge _calendarBridge;
   final ReminderBridge _reminderBridge;
   final QuickAddBridge _quickAddBridge;
+  final WidgetBridge _widgetBridge;
 
   static const _prefThemeKey = 'rezyday_theme_preset';
   static const _prefLastSyncKey = 'rezyday_last_sync_ms';
@@ -69,6 +73,7 @@ class AgendaStore extends ChangeNotifier {
   String? get lastSyncError => _lastSyncError;
   bool get isCalendarSupported => _calendarBridge.isSupported;
   QuickAddBridge get quickAddBridge => _quickAddBridge;
+  WidgetBridge get widgetBridge => _widgetBridge;
 
   int get pendingSyncCount => _events.where((e) {
         if (e.syncStatus.needsPushToDevice) return true;
@@ -214,6 +219,7 @@ class AgendaStore extends ChangeNotifier {
     try {
       await _prefs?.setString(_prefThemeKey, preset.name);
     } catch (_) {}
+    await _widgetBridge.refreshWidgets();
   }
 
   Future<void> toggleThemePreset() => setThemePreset(
@@ -249,6 +255,7 @@ class AgendaStore extends ChangeNotifier {
     if (cal == null) return;
     await _db.setCalendarVisibility(calendarId, !cal.isVisible);
     await reload();
+    await _widgetBridge.refreshWidgets();
   }
 
   Future<void> setDefaultWriteCalendar(String? calendarId) async {
@@ -334,6 +341,7 @@ class AgendaStore extends ChangeNotifier {
 
       await reload();
       await rescheduleAllReminders();
+      await _widgetBridge.refreshWidgets();
       return null;
     } catch (e) {
       _lastSyncError = 'Gagal sinkronisasi kalender: $e';
@@ -457,6 +465,7 @@ class AgendaStore extends ChangeNotifier {
       await _db.upsertEvent(item);
       await reload();
       await _syncEventReminder(item);
+      await _widgetBridge.refreshWidgets();
       if (!isLocalTarget) {
         _schedulePostWriteSync(normalizedStart);
       }
@@ -514,6 +523,7 @@ class AgendaStore extends ChangeNotifier {
     await _db.upsertEvent(updated);
     await reload();
     await _syncEventReminder(updated);
+    await _widgetBridge.refreshWidgets();
     if (!isLocalTarget) {
       _schedulePostWriteSync(normalizedStart);
     }
@@ -525,6 +535,7 @@ class AgendaStore extends ChangeNotifier {
     if (event.deviceEventId == null || event.isLocal) {
       await _db.deleteEventById(event.id);
       await reload();
+      await _widgetBridge.refreshWidgets();
       return;
     }
 
@@ -539,6 +550,7 @@ class AgendaStore extends ChangeNotifier {
           }
         }
         await reload();
+        await _widgetBridge.refreshWidgets();
         _schedulePostWriteSync(event.startAt);
         return;
       } catch (_) {}
@@ -551,6 +563,7 @@ class AgendaStore extends ChangeNotifier {
       ),
     );
     await reload();
+    await _widgetBridge.refreshWidgets();
   }
 
   // ─────────────────────────── Tasks CRUD ───────────────────────────
@@ -576,6 +589,7 @@ class AgendaStore extends ChangeNotifier {
     await _db.upsertTask(item);
     await reload();
     await _syncTaskReminder(item);
+    await _widgetBridge.refreshWidgets();
     return item;
   }
 
@@ -583,6 +597,7 @@ class AgendaStore extends ChangeNotifier {
     await _db.upsertTask(updated);
     await reload();
     await _syncTaskReminder(updated);
+    await _widgetBridge.refreshWidgets();
   }
 
   Future<void> toggleTaskCompleted(TaskItem task) async {
@@ -595,12 +610,14 @@ class AgendaStore extends ChangeNotifier {
     await _db.upsertTask(updated);
     await reload();
     await _syncTaskReminder(updated);
+    await _widgetBridge.refreshWidgets();
   }
 
   Future<void> deleteTask(TaskItem task) async {
     await _reminderBridge.cancel('task_${task.id}');
     await _db.deleteTaskById(task.id);
     await reload();
+    await _widgetBridge.refreshWidgets();
   }
 
   // ─────────────────────────── Daily Notes CRUD ───────────────────────────

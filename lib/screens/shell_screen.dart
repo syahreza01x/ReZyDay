@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/agenda_store.dart';
+import '../data/widget_bridge.dart';
 import '../models/agenda_models.dart';
 import '../screens/calendar_screen.dart';
 import '../screens/journal_screen.dart';
@@ -25,7 +26,7 @@ class ShellScreen extends StatefulWidget {
 }
 
 class _ShellScreenState extends State<ShellScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   int _tabIndex = 0;
   DateTime _selectedDate = dateOnly(DateTime.now());
   late final PageController _pageController;
@@ -53,10 +54,45 @@ class _ShellScreenState extends State<ShellScreen>
       duration: const Duration(milliseconds: 340),
     );
 
+    WidgetsBinding.instance.addObserver(this);
     widget.store.quickAddBridge.setListener(_handleQuickAddRequest);
+    widget.store.widgetBridge.setListener(_handleWidgetAction);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkPendingQuickAdd();
+      _checkPendingWidgetAction();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Reload SQLite so tasks checked off on Home Screen widgets sync immediately.
+      widget.store.reload();
+    }
+  }
+
+  Future<void> _checkPendingWidgetAction() async {
+    final action = await widget.store.widgetBridge.consumePendingAction();
+    if (action != null && mounted) {
+      _handleWidgetAction(action);
+    }
+  }
+
+  void _handleWidgetAction(WidgetLaunchAction action) {
+    if (!mounted) return;
+    DateTime targetDate = _selectedDate;
+    if (action.openDateKey != null && action.openDateKey!.isNotEmpty) {
+      targetDate = dateOnly(parseDateKey(action.openDateKey!));
+      setState(() => _selectedDate = targetDate);
+      if (_tabIndex != 0) {
+        _selectTab(0);
+      }
+    }
+    if (action.quickAddType == 'event') {
+      _openEventEditor(initialDate: targetDate);
+    } else if (action.quickAddType == 'task') {
+      _openTaskEditor(initialDate: targetDate);
+    }
   }
 
   Future<void> _checkPendingQuickAdd() async {
@@ -105,7 +141,9 @@ class _ShellScreenState extends State<ShellScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.store.quickAddBridge.clearListener();
+    widget.store.widgetBridge.clearListener();
     _pageController.dispose();
     _enterController.dispose();
     _exitController.dispose();

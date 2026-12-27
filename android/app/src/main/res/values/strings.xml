@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_calendar_label">Kalender Bulanan ReZyDay</string>
+    <string name="widget_calendar_desc">Kalender bulanan interaktif dengan penanda jadwal dan tugas ReZyDay.</string>
+    <string name="widget_daily_label">Jadwal Hari Ini ReZyDay</string>
+    <string name="widget_daily_desc">Daftar ringkas jadwal hari ini yang tersinkron dengan Google Calendar.</string>
+    <string name="widget_todo_label">To-Do List ReZyDay</string>
+    <string name="widget_todo_desc">Checklist tugas harian yang bisa langsung dicentang dari layar utama.</string>
+</resources>

@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import com.example.agenda_reza.widgets.ReZyDayWidgetUpdater
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -18,12 +19,14 @@ class MainActivity : FlutterActivity() {
     private var quickAddChannel: MethodChannel? = null
     private var calendarChannel: MethodChannel? = null
     private var remindersChannel: MethodChannel? = null
+    private var widgetsChannel: MethodChannel? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var calendarHelper: CalendarProviderHelper
 
     private var pendingQuickAdd = false
+    private var pendingWidgetAction: Map<String, String?>? = null
     private var pendingCalendarPermResult: MethodChannel.Result? = null
     private var pendingNotifPermResult: MethodChannel.Result? = null
 
@@ -33,12 +36,37 @@ class MainActivity : FlutterActivity() {
         ReminderScheduler.ensureChannel(applicationContext)
         requestHighRefreshRate()
         handleQuickAddIntent(intent)
+        handleWidgetIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleQuickAddIntent(intent)
+        handleWidgetIntent(intent)
+    }
+
+    private fun handleWidgetIntent(incoming: Intent?) {
+        if (incoming == null) return
+        val openDate = incoming.getStringExtra(ReZyDayWidgetUpdater.EXTRA_OPEN_DATE)
+        val quickAddType = incoming.getStringExtra(ReZyDayWidgetUpdater.EXTRA_QUICK_ADD_TYPE)
+        if (openDate == null && quickAddType == null) return
+
+        incoming.removeExtra(ReZyDayWidgetUpdater.EXTRA_OPEN_DATE)
+        incoming.removeExtra(ReZyDayWidgetUpdater.EXTRA_QUICK_ADD_TYPE)
+
+        val payload = mapOf(
+            "openDate" to openDate,
+            "quickAddType" to quickAddType,
+        )
+        val channel = widgetsChannel
+        if (channel != null) {
+            mainHandler.post {
+                channel.invokeMethod("onWidgetAction", payload)
+            }
+        } else {
+            pendingWidgetAction = payload
+        }
     }
 
     private fun handleQuickAddIntent(incoming: Intent?) {
@@ -90,6 +118,23 @@ class MainActivity : FlutterActivity() {
         remindersChannel = MethodChannel(messenger, CHANNEL_REMINDERS).apply {
             setMethodCallHandler { call, result ->
                 handleReminderMethod(call.method, call.arguments, result)
+            }
+        }
+
+        widgetsChannel = MethodChannel(messenger, CHANNEL_WIDGETS).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "refreshWidgets" -> {
+                        ReZyDayWidgetUpdater.updateAll(applicationContext)
+                        result.success(true)
+                    }
+                    "consumePendingWidgetAction" -> {
+                        val action = pendingWidgetAction
+                        pendingWidgetAction = null
+                        result.success(action)
+                    }
+                    else -> result.notImplemented()
+                }
             }
         }
     }
@@ -352,9 +397,11 @@ class MainActivity : FlutterActivity() {
         quickAddChannel?.setMethodCallHandler(null)
         calendarChannel?.setMethodCallHandler(null)
         remindersChannel?.setMethodCallHandler(null)
+        widgetsChannel?.setMethodCallHandler(null)
         quickAddChannel = null
         calendarChannel = null
         remindersChannel = null
+        widgetsChannel = null
         ioExecutor.shutdown()
         super.onDestroy()
     }
@@ -379,6 +426,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL_QUICK_ADD = "rezyday/quick_add"
         private const val CHANNEL_CALENDAR = "rezyday/calendar"
         private const val CHANNEL_REMINDERS = "rezyday/reminders"
+        private const val CHANNEL_WIDGETS = "rezyday/widgets"
         private const val REQUEST_CALENDAR_PERMS = 2001
         private const val REQUEST_NOTIF_PERM = 2002
     }
