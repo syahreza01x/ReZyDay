@@ -1,28 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/cal_cell_root"
     android:layout_width="0dp"
     android:layout_height="match_parent"
     android:layout_margin="1.5dp"
-    android:layout_weight="1"
-    android:gravity="center"
-    android:orientation="vertical"
-    android:padding="2dp">
+    android:layout_weight="1">
 
     <TextView
         android:id="@+id/cal_cell_day"
-        android:layout_width="26dp"
-        android:layout_height="22dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
         android:gravity="center"
+        android:includeFontPadding="false"
         android:text=""
         android:textColor="#0F1D3A"
-        android:textSize="12sp"
+        android:textSize="12.5sp"
         android:textStyle="bold" />
 
     <LinearLayout
         android:layout_width="wrap_content"
-        android:layout_height="6dp"
-        android:layout_marginTop="2dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="4dp"
         android:gravity="center"
         android:orientation="horizontal">
 
@@ -43,4 +43,4 @@
             android:src="@drawable/ic_widget_dot"
             android:visibility="gone" />
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

@@ -218,32 +218,37 @@ class ReZyDayCalendarWidgetProvider : AppWidgetProvider() {
                         cell.setInt(
                             R.id.cal_cell_root,
                             "setBackgroundResource",
-                            if (isToday) palette.softBgRes else palette.cellBgRes,
+                            if (isToday) palette.pillBgRes else palette.cellBgRes,
                         )
                         cell.setTextViewText(R.id.cal_cell_day, dayNum.toString())
-
-                        if (isToday) {
-                            cell.setInt(R.id.cal_cell_day, "setBackgroundResource", palette.pillBgRes)
-                            cell.setTextColor(R.id.cal_cell_day, Color.WHITE)
-                        } else {
-                            cell.setInt(R.id.cal_cell_day, "setBackgroundResource", 0)
-                            cell.setTextColor(
-                                R.id.cal_cell_day,
-                                if (isWeekend) palette.danger else palette.ink,
-                            )
-                        }
+                        cell.setTextColor(
+                            R.id.cal_cell_day,
+                            when {
+                                isToday -> Color.WHITE
+                                isWeekend -> palette.danger
+                                else -> palette.ink
+                            },
+                        )
 
                         val eventColor = indicators.eventColorByDay[dayNum]
                         if (eventColor != null) {
                             cell.setViewVisibility(R.id.cal_cell_dot_event, View.VISIBLE)
-                            cell.setInt(R.id.cal_cell_dot_event, "setColorFilter", eventColor)
+                            cell.setInt(
+                                R.id.cal_cell_dot_event,
+                                "setColorFilter",
+                                if (isToday) Color.WHITE else eventColor,
+                            )
                         } else {
                             cell.setViewVisibility(R.id.cal_cell_dot_event, View.GONE)
                         }
 
                         if (indicators.taskDays.contains(dayNum)) {
                             cell.setViewVisibility(R.id.cal_cell_dot_task, View.VISIBLE)
-                            cell.setInt(R.id.cal_cell_dot_task, "setColorFilter", palette.positive)
+                            cell.setInt(
+                                R.id.cal_cell_dot_task,
+                                "setColorFilter",
+                                if (isToday) Color.WHITE else palette.positive,
+                            )
                         } else {
                             cell.setViewVisibility(R.id.cal_cell_dot_task, View.GONE)
                         }
