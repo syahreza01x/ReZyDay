@@ -376,10 +376,12 @@ void main() {
       title: 'Refleksi Hari Ini',
       content: 'Berhasil menyelesaikan fitur sync kalender.',
       mood: NoteMood.great,
-      tag: 'Kuliah',
+      tag: 'Game',
     );
     expect(store.notesOnDate(today).length, 1);
     expect(store.searchNotes('kalender').length, 1);
+    expect(store.searchNotes('', tag: 'Game').length, 1);
+    expect(store.searchNotes('', tag: 'Hiburan'), isEmpty);
     expect(store.searchNotes('kalender', mood: NoteMood.rough), isEmpty);
   });
 }

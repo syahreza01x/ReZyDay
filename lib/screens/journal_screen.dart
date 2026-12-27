@@ -31,6 +31,7 @@ class _JournalScreenState extends State<JournalScreen> {
   JournalSegment _segment = JournalSegment.notes;
   final TextEditingController _searchController = TextEditingController();
   NoteMood? _selectedMood;
+  String? _selectedTag;
   bool _showCompletedTasks = false;
 
   @override
@@ -152,25 +153,63 @@ class _JournalScreenState extends State<JournalScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                FilterChip(
+                  label: const Text('Semua Tag'),
+                  selected: _selectedTag == null,
+                  onSelected: (_) => setState(() => _selectedTag = null),
+                  backgroundColor: tokens.surface,
+                  selectedColor: tokens.accentSoft,
+                ),
+                const SizedBox(width: 6),
+                ...kQuickNoteTags.map((tag) {
+                  final active = _selectedTag == tag;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: FilterChip(
+                      showCheckmark: false,
+                      label: Text(tag),
+                      selected: active,
+                      backgroundColor: tokens.surface,
+                      selectedColor: tokens.accentSoft,
+                      side: BorderSide(
+                        color: active ? tokens.accent : tokens.border,
+                      ),
+                      onSelected: (_) => setState(
+                        () => _selectedTag = active ? null : tag,
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
           const SizedBox(height: 14),
           Builder(
             builder: (context) {
               final results = store.searchNotes(
                 _searchController.text,
                 mood: _selectedMood,
+                tag: _selectedTag,
               );
+              final hasFilter = _searchController.text.isNotEmpty ||
+                  _selectedMood != null ||
+                  _selectedTag != null;
               if (results.isEmpty) {
                 return StationerySurface(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: StationeryEmptyState(
                     kind: EmptyArtKind.notes,
-                    title: _searchController.text.isEmpty && _selectedMood == null
+                    title: !hasFilter
                         ? 'Belum ada catatan harian'
                         : 'Catatan tidak ditemukan',
-                    message:
-                        _searchController.text.isEmpty && _selectedMood == null
-                            ? 'Abadikan jurnal harian, ide kuliah, atau hal penting hari ini.'
-                            : 'Coba ubah kata kunci pencarian atau filter mood.',
+                    message: !hasFilter
+                        ? 'Abadikan jurnal harian, game yang dimainkan, atau aktivitas hari ini.'
+                        : 'Coba ubah kata kunci pencarian atau filter mood/tag.',
                     actionLabel: 'Tulis Catatan',
                     onAction: () =>
                         widget.onOpenNoteEditor(initialDate: DateTime.now()),

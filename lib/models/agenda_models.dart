@@ -110,11 +110,15 @@ enum NoteMood {
 }
 
 const List<String> kQuickNoteTags = [
+  'Harian',
+  'Game',
+  'Hiburan',
   'Kuliah',
+  'Kerja',
+  'Olahraga',
+  'Nongkrong',
   'Pribadi',
   'Ide',
-  'Refleksi',
-  'Kerja',
 ];
 
 class ReminderOption {
@@ -597,7 +601,7 @@ class DailyNote {
     this.title = '',
     required this.content,
     this.mood = NoteMood.good,
-    this.tag = 'Pribadi',
+    this.tag = 'Harian',
     required this.createdAt,
     required this.updatedAt,
   });

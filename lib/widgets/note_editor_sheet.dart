@@ -218,7 +218,10 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: kQuickNoteTags.map((tag) {
+                children: [
+                  ...kQuickNoteTags,
+                  if (!kQuickNoteTags.contains(_tag) && _tag.isNotEmpty) _tag,
+                ].map((tag) {
                   final active = _tag == tag;
                   return ChoiceChip(
                     label: Text(tag),

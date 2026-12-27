@@ -627,7 +627,7 @@ class AgendaStore extends ChangeNotifier {
     String title = '',
     required String content,
     NoteMood mood = NoteMood.good,
-    String tag = 'Pribadi',
+    String tag = 'Harian',
   }) async {
     final now = DateTime.now();
     final item = DailyNote(
@@ -797,10 +797,15 @@ class AgendaStore extends ChangeNotifier {
     return _notes.any((n) => n.dateKey == key);
   }
 
-  List<DailyNote> searchNotes(String query, {NoteMood? mood}) {
+  List<DailyNote> searchNotes(
+    String query, {
+    NoteMood? mood,
+    String? tag,
+  }) {
     final q = query.trim().toLowerCase();
     return _notes.where((n) {
       if (mood != null && n.mood != mood) return false;
+      if (tag != null && n.tag.toLowerCase() != tag.toLowerCase()) return false;
       if (q.isEmpty) return true;
       return n.title.toLowerCase().contains(q) ||
           n.content.toLowerCase().contains(q) ||
