@@ -166,12 +166,18 @@ class ReZyDayCalendarWidgetProvider : AppWidgetProvider() {
                     val cell = RemoteViews(context.packageName, R.layout.widget_calendar_cell)
 
                     if (dayNum < 1 || dayNum > daysInMonth) {
+                        cell.setInt(R.id.cal_cell_root, "setBackgroundResource", 0)
                         cell.setTextViewText(R.id.cal_cell_day, "")
                         cell.setViewVisibility(R.id.cal_cell_dot_event, View.GONE)
                         cell.setViewVisibility(R.id.cal_cell_dot_task, View.GONE)
                     } else {
                         val isToday = (year == todayYear && month0 == todayMonth && dayNum == todayDay)
                         val isWeekend = col >= 5
+                        cell.setInt(
+                            R.id.cal_cell_root,
+                            "setBackgroundResource",
+                            if (isToday) palette.softBgRes else palette.cellBgRes,
+                        )
                         cell.setTextViewText(R.id.cal_cell_day, dayNum.toString())
 
                         if (isToday) {
