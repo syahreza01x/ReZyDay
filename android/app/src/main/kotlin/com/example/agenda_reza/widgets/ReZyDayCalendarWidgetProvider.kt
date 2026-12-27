@@ -156,7 +156,19 @@ class ReZyDayCalendarWidgetProvider : AppWidgetProvider() {
                 ),
             )
 
-            // Populate only the week rows actually needed (4, 5, or 6) and hide unused trailing rows.
+            val prevCal = (displayCal.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
+            val prevYear = prevCal.get(Calendar.YEAR)
+            val prevMonth0 = prevCal.get(Calendar.MONTH)
+            val daysInPrevMonth = prevCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+            val nextCal = (displayCal.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
+            val nextYear = nextCal.get(Calendar.YEAR)
+            val nextMonth0 = nextCal.get(Calendar.MONTH)
+
+            val outOfMonthTextColor = (palette.inkMuted and 0x00FFFFFF) or 0x66000000
+
+            // Populate only the week rows actually needed (4, 5, or 6) and fill
+            // leading/trailing days in muted ink so the grid forms a full symmetric rectangle.
             val rowsNeeded = (leadingBlanks + daysInMonth + 6) / 7
             for (row in 0 until 6) {
                 val rowId = rowIds[row]
@@ -172,10 +184,34 @@ class ReZyDayCalendarWidgetProvider : AppWidgetProvider() {
                     val cell = RemoteViews(context.packageName, R.layout.widget_calendar_cell)
 
                     if (dayNum < 1 || dayNum > daysInMonth) {
-                        cell.setInt(R.id.cal_cell_root, "setBackgroundResource", 0)
-                        cell.setTextViewText(R.id.cal_cell_day, "")
+                        val otherYear: Int
+                        val otherMonth0: Int
+                        val otherDay: Int
+                        if (dayNum < 1) {
+                            otherYear = prevYear
+                            otherMonth0 = prevMonth0
+                            otherDay = daysInPrevMonth + dayNum
+                        } else {
+                            otherYear = nextYear
+                            otherMonth0 = nextMonth0
+                            otherDay = dayNum - daysInMonth
+                        }
+                        cell.setInt(R.id.cal_cell_root, "setBackgroundResource", palette.cellBgRes)
+                        cell.setInt(R.id.cal_cell_day, "setBackgroundResource", 0)
+                        cell.setTextViewText(R.id.cal_cell_day, otherDay.toString())
+                        cell.setTextColor(R.id.cal_cell_day, outOfMonthTextColor)
                         cell.setViewVisibility(R.id.cal_cell_dot_event, View.GONE)
                         cell.setViewVisibility(R.id.cal_cell_dot_task, View.GONE)
+
+                        val dateKey = WidgetDataStore.dateKeyOf(otherYear, otherMonth0 + 1, otherDay)
+                        cell.setOnClickPendingIntent(
+                            R.id.cal_cell_root,
+                            ReZyDayWidgetUpdater.openAppPendingIntent(
+                                context,
+                                5000 + appWidgetId * 50 + cellIdx,
+                                openDateKey = dateKey,
+                            ),
+                        )
                     } else {
                         val isToday = (year == todayYear && month0 == todayMonth && dayNum == todayDay)
                         val isWeekend = col >= 5
